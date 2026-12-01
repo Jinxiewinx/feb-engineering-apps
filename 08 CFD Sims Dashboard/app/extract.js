@@ -137,13 +137,30 @@ export function metaFrom(text) {
   return out;
 }
 
-/* Downforce and drag for display: positive newtons, from total.lift and
-   total.drag, plus L/D. Missing pieces stay null. */
-export function headline(results) {
+/* Half car or full car. The team's runs model half the car against a
+   symmetry plane (DP_22 lists a `symmetry` boundary and one front and one
+   rear wheel; the later exports drop the setup section but rotate the same
+   single fw/rw pair), so Fluent's forces are half the car's. A record is a
+   half-car run unless its meta says fullCar: true, set from the report's
+   menu. Newer exports do not print the boundary conditions, so this cannot
+   be read off the PDF reliably; it is a flag a person sets. */
+export const isHalfCar = rec => !(rec && rec.meta && rec.meta.fullCar === true);
+
+/* Downforce and drag for display: positive newtons for the WHOLE car, from
+   total.lift and total.drag, plus L/D. A half-car run is doubled, and so are
+   Cl and Cd, because the reference area is a fixed 1 m² (they are really
+   ClA and CdA of the simulated half). L/D is a ratio and does not change.
+   Missing pieces stay null. Pass half = false for a full-car run. */
+export function headline(results, half = true) {
   const t = results && results.total;
-  if (!t) return { downforce: null, drag: null, ld: null, cl: null, cd: null };
-  const downforce = typeof t.lift === "number" ? -t.lift : null;
-  const drag = typeof t.drag === "number" ? t.drag : null;
+  const k = half ? 2 : 1;
+  if (!t) return { downforce: null, drag: null, ld: null, cl: null, cd: null, half };
+  const downforce = typeof t.lift === "number" ? -t.lift * k : null;
+  const drag = typeof t.drag === "number" ? t.drag * k : null;
   const ld = downforce != null && drag ? downforce / drag : null;
-  return { downforce, drag, ld, cl: t.cl ?? null, cd: t.cd ?? null };
+  const cl = typeof t.cl === "number" ? t.cl * k : null;
+  const cd = typeof t.cd === "number" ? t.cd * k : null;
+  return { downforce, drag, ld, cl, cd, half };
 }
+/* The same, from a library record, honouring its half/full flag. */
+export const headlineOf = rec => headline(rec && rec.results, isHalfCar(rec));

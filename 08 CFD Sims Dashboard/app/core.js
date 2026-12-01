@@ -27,7 +27,7 @@ import { renderPanelView } from "./panels.js";
 import { renderOverlay } from "./compare.js";
 import { renderSummary } from "./summary.js";
 import { renderSearch, focusSearch } from "./search.js";
-import { resultsFrom, dpFrom, metaFrom } from "./extract.js";
+import { resultsFrom, dpFrom, metaFrom, isHalfCar } from "./extract.js";
 import * as lib from "./library.js";
 import * as shell from "./shell.js";
 import { paintDashboard } from "./dashboard.js";
@@ -35,7 +35,7 @@ import { $, el, esc, toast, fmtMB, shortDate } from "./util.js";
 export { $, el, esc, toast };
 
 /* Bumped by hand at release time; tags are cfd-vX.Y.Z (see README). */
-export const APP_VERSION = "0.4.0";
+export const APP_VERSION = "0.4.1";
 
 /* ---------- boot splash ----------
    index.html paints it before this module (and pdf.js behind it) has even
@@ -48,8 +48,9 @@ const SPLASH = { fonts: 0, library: 0, views: 0 };   // 0 pending, 1 done, -1 fa
 const SPLASH_LABEL = { fonts: "fonts", library: "the library", views: "saved views" };
 let splashDone = false;
 const FACTS = [
-  "Fluent prints lift negative: −487 N in a report is 487 N of downforce.",
-  "The coefficients here are on 1 m² at 20 m/s, so Cl × 245 N is the force.",
+  "The runs model half the car on a symmetry plane, so the dashboard doubles Fluent's forces to the whole car.",
+  "Fluent prints lift negative: −298 N in a half-car report is 596 N of downforce on the car.",
+  "Fluent's coefficients are on 1 m² at 20 m/s, so a report's Cl × 245 N is its (half-car) force.",
   "Two identical reports difference to exactly 0.00%. That is how the overlay is checked.",
   "Every named plot is matched across reports by its title, so a renamed view shows as missing, never as the wrong plot.",
   "Print margins are dropped before pages stack, so a plot across a page break renders as one image.",
@@ -300,6 +301,9 @@ async function backfill(doc, rec) {
   const hasNums = rec.results && rec.results.total, hasMeta = rec.meta && Object.keys(rec.meta).length;
   if (!hasNums || rec.dp == null || !hasMeta) {
     const ex = extractAll(doc, rec.name);
+    // fullCar is set by a person, not read off the PDF: carry it over, or
+    // re-extracting meta would quietly turn a full-car run back into half.
+    if (rec.meta && rec.meta.fullCar === true) ex.meta = { ...ex.meta, fullCar: true };
     // Only what actually changed, so a report with no numbers is not
     // rewritten with the same empty map on every open.
     for (const k of ["dp", "results", "meta"]) if (stable(ex[k]) !== stable(rec[k])) patch[k] = ex[k];
@@ -464,6 +468,19 @@ export async function editNote(id, anchor) {
   catch (e) { toast("Could not save the note: " + (e?.message || e), "err"); }
 }
 
+/* Half car (the default: numbers doubled to the whole car) or full car
+   (numbers as printed). Stored as meta.fullCar, which the rules already let
+   anyone write; a half-car record simply has no fullCar key. */
+export async function setHalfCar(id, half) {
+  const rec = recById(id); if (!rec) return;
+  const meta = { ...(rec.meta || {}) };
+  if (half) delete meta.fullCar; else meta.fullCar = true;
+  try {
+    await lib.patch(rec.id, { meta });
+    toast(half ? `${rec.name}: half-car run, numbers doubled to the whole car` : `${rec.name}: full-car run, numbers as printed`, "info");
+  } catch (e) { toast("Could not save: " + (e?.message || e), "err"); }
+}
+
 /* Delete hides the report at once and offers Undo for a few seconds; the
    library only loses it when that runs out (or the page is closed). */
 const pendingDeletes = new Map();   // id -> timer
@@ -500,6 +517,7 @@ export function reportMenu(id, anchor) {
     ...(S.page === "dashboard" ? [{ label: open ? "Show in Viewer" : "Open in Viewer", run: () => openInViewer(id) }, "-"] : []),
     { label: "Rename…", run: () => renameReport(id, anchor) },
     { label: rec.note ? "Edit note…" : "Add a note…", run: () => editNote(id, anchor) },
+    { label: isHalfCar(rec) ? "Mark as full-car run" : "Mark as half-car run", run: () => setHalfCar(id, !isHalfCar(rec)) },
     "-",
     { label: "Delete…", danger: true, run: () => deleteReport(id, anchor) },
   ], rec.name);
@@ -1061,7 +1079,7 @@ addEventListener("resize", () => {
 /* Inline handlers in shell and dashboard markup. */
 window.cfd = {
   setTab, pick, saveView, openView, renameView, deleteView,
-  openInViewer, renameReport, editNote, deleteReport, reportMenu, prefetch,
+  openInViewer, renameReport, editNote, setHalfCar, deleteReport, reportMenu, prefetch,
   closeLightbox: shell.closeLightbox, lbStep: shell.lbStep,
 };
 

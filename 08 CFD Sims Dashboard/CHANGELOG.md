@@ -7,6 +7,20 @@ relearn navigation, Minor for a new capability, Patch for fixes and copy.
 
 ---
 
+## cfd-v0.4.1 — 2026-12-01
+
+Downforce and drag are now for the whole car.
+
+- **Half-car runs are doubled.** The team's Fluent runs model half the car
+  on a symmetry plane, so the printed forces were half the car's. The
+  Dashboard's tiles, charts and cards now double downforce, drag, Cl and
+  Cd (Cl and Cd are on a fixed 1 m² reference, so they double too). L/D
+  and centre of pressure are ratios and do not change. Each card says
+  "½ car ×2".
+- **A full-car run can be marked as one.** ⋯ → Mark as full-car run shows
+  that report's numbers as printed. Stored as `meta.fullCar`; reopening a
+  report keeps it.
+
 ## cfd-v0.4.0 — 2026-09-24
 
 Faster everywhere, and no more browser dialogs. Same layout.

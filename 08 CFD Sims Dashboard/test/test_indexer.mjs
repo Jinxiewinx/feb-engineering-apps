@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { indexDocument, withContentSpace, matchPanels } from "../app/indexer.js";
-import { resultsFrom, dpFrom, metaFrom, headline, reportDefs } from "../app/extract.js";
+import { resultsFrom, dpFrom, metaFrom, headline, headlineOf, isHalfCar, reportDefs } from "../app/extract.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SAMPLE = join(root, "test", "fixtures", "DP_22.pdf");
@@ -247,10 +247,19 @@ t("no -rplot axis numbers leak in as values", () => {
   assert(fake.total.lift === -10 && fake.total.cd === undefined, JSON.stringify(fake));
 });
 t("headline flips lift to positive downforce and derives L/D", () => {
-  const h = headline(R);
+  const h = headline({ total: R.total }, false);
   assert(Math.abs(h.downforce - 486.6432) < 1e-9 && Math.abs(h.drag - 179.6394) < 1e-9, "N");
   assert(Math.abs(h.ld - 486.6432 / 179.6394) < 1e-9, "L/D");
   assert(headline({}).downforce === null && headline(null).ld === null, "missing stays null");
+});
+t("a half-car run is doubled to the whole car; L/D is not", () => {
+  const half = headline({ total: R.total });            // default: half car
+  const full = headline({ total: R.total }, false);
+  assert(Math.abs(half.downforce - 2 * 486.6432) < 1e-9 && Math.abs(half.drag - 2 * 179.6394) < 1e-9, "N doubled");
+  assert(Math.abs(half.cl - 2 * -1.986299) < 1e-9 && Math.abs(half.cd - 2 * 0.733222) < 1e-9, "coefficients doubled");
+  assert(Math.abs(half.ld - full.ld) < 1e-12, "L/D unchanged");
+  assert(isHalfCar({ meta: {} }) && isHalfCar(null) && !isHalfCar({ meta: { fullCar: true } }), "flag");
+  assert(headlineOf({ results: { total: R.total }, meta: { fullCar: true } }).downforce === full.downforce, "full-car record");
 });
 t("design point from the name, else from the PDF, else null", () => {
   assert(dpFrom("DP_22.pdf", "") === 22, "DP_22");

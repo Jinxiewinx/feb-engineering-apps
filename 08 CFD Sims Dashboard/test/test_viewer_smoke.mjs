@@ -68,7 +68,9 @@ try {
   t("sidebar is the icon rail: mark and two icons, no labels, no toggle", await page.evaluate(() => !!document.querySelector(".sb-brand .feb-mark") && document.querySelectorAll(".sb-item").length === 2 && !document.querySelector(".sb-label") && !document.querySelector(".sb-toggle") && document.querySelector("#app > .sidebar").getBoundingClientRect().width === 56));
   t("always dark, no theme toggle", await page.evaluate(() => document.documentElement.getAttribute("data-theme") === "dark" && !document.querySelector(".topbar .icon-btn[title*='theme']")));
   t("four stat tiles, latest DP first", await page.evaluate(() => document.querySelectorAll(".dstats .stat-tile").length === 4 && document.querySelector(".dstats .stat-label").textContent.includes("DP 23")));
-  t("downforce tile shows positive newtons", (await page.evaluate(() => document.querySelector(".dstats .bignum").textContent)).trim() === "501 N");
+  // The stub's −501 N is a half-car run, so the tile shows the whole car.
+  t("downforce tile shows positive newtons for the whole car", (await page.evaluate(() => document.querySelector(".dstats .bignum").textContent)).trim().replace(/[,\u202f\u00a0]/g, "") === "1002 N");
+  t("half-car cards say so", await page.evaluate(() => [...document.querySelectorAll(".rcard .pill")].some(p => p.textContent === "½ car ×2")));
   t("two trend charts with a point per report", await page.evaluate(() => document.querySelectorAll("svg.trend").length === 2 && document.querySelectorAll("svg.trend .dot").length === 4));
   t("saved view listed", await page.evaluate(() => document.querySelectorAll(".vrow").length === 1 && document.querySelector(".vrow b").textContent === "22 vs 23 swipe"));
   t("a card per report with thumbnail, DP pill and numbers", await page.evaluate(() => document.querySelectorAll(".rcard").length === 2 && document.querySelectorAll(".rcard img.rthumb").length === 2 && document.querySelector(".rcard .pill").textContent === "DP 23"));

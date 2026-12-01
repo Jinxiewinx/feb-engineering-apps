@@ -14,7 +14,7 @@
 
 import { S } from "./core.js";
 import { esc, fmtMB, shortDate, fmtN } from "./util.js";
-import { headline } from "./extract.js";
+import { headlineOf } from "./extract.js";
 import { lineChart } from "./chart.js";
 import { icon } from "./shell.js";
 
@@ -26,31 +26,35 @@ function ordered(recs) {
 }
 const dpLabel = r => Number.isInteger(r.dp) ? "DP " + r.dp : r.name.length > 8 ? r.name.slice(0, 7) + "…" : r.name;
 
+/* Under a stat tile: what the number is. Whole car either way; a half-car
+   run got there by doubling, and says so. */
+const carNote = h => h.downforce == null ? "" : `<div class="tny">${h.half ? "whole car · half-car sim ×2" : "whole car · full-car sim"}</div>`;
+
 const visible = () => (S.library || []).filter(r => !S.hidden.has(r.id));
 
 export function renderDashboard() {
   const recs = visible();
   const views = S.views || [];
   const seq = ordered(recs);
-  const withNums = seq.filter(r => headline(r.results).downforce != null);
+  const withNums = seq.filter(r => headlineOf(r).downforce != null);
   const latest = withNums[withNums.length - 1] || null;
   const prev = withNums[withNums.length - 2] || null;
-  const h = headline(latest && latest.results);
-  const hp = headline(prev && prev.results);
+  const h = headlineOf(latest);
+  const hp = headlineOf(prev);
   const delta = (a, b, digits) => a == null || b == null ? "" : `<span class="tny">${a - b >= 0 ? "+" : "−"}${fmtN(Math.abs(a - b), digits)} vs ${esc(dpLabel(prev))}</span>`;
 
   const stats = `<div class="stat-row dstats">
     <div class="stat-tile"><span class="bignum">${h.downforce == null ? "—" : fmtN(h.downforce) + " N"}</span>
-      <div class="stat-label">Downforce${latest ? " · " + esc(dpLabel(latest)) : ""}</div>${h.cl != null ? `<div class="tny">Cl ${fmtN(-h.cl, 3)}</div>` : ""}${delta(h.downforce, hp.downforce, 0)}</div>
+      <div class="stat-label">Downforce${latest ? " · " + esc(dpLabel(latest)) : ""}</div>${carNote(h)}${h.cl != null ? `<div class="tny">Cl ${fmtN(-h.cl, 3)}</div>` : ""}${delta(h.downforce, hp.downforce, 0)}</div>
     <div class="stat-tile"><span class="bignum">${h.drag == null ? "—" : fmtN(h.drag) + " N"}</span>
-      <div class="stat-label">Drag${latest ? " · " + esc(dpLabel(latest)) : ""}</div>${h.cd != null ? `<div class="tny">Cd ${fmtN(h.cd, 3)}</div>` : ""}${delta(h.drag, hp.drag, 0)}</div>
+      <div class="stat-label">Drag${latest ? " · " + esc(dpLabel(latest)) : ""}</div>${carNote(h)}${h.cd != null ? `<div class="tny">Cd ${fmtN(h.cd, 3)}</div>` : ""}${delta(h.drag, hp.drag, 0)}</div>
     <div class="stat-tile"><span class="bignum">${h.ld == null ? "—" : fmtN(h.ld, 2)}</span>
       <div class="stat-label">L/D${latest ? " · " + esc(dpLabel(latest)) : ""}</div>${delta(h.ld, hp.ld, 2)}</div>
     <div class="stat-tile"><span class="bignum">${recs.length}</span>
       <div class="stat-label">Reports in the library</div><div class="tny">${withNums.length === recs.length ? "all with numbers" : `${recs.length - withNums.length} without numbers yet`}</div></div>
   </div>`;
 
-  const series = key => seq.map(r => { const hh = headline(r.results); return { x: r.dp, label: dpLabel(r), y: hh[key], title: r.name }; });
+  const series = key => seq.map(r => { const hh = headlineOf(r); return { x: r.dp, label: dpLabel(r), y: hh[key], title: r.name }; });
   const chartCard = (title, key, unit, digits, color) => `<div class="card trend-card">
     <div class="bmod-hd"><span>${esc(title)}</span><span class="gh-n tny">by design point</span></div>
     ${seq.length ? lineChart({ points: series(key), unit, digits, color, id: key }) : `<div class="dlane-empty">No reports yet. The first upload puts a point here.</div>`}
@@ -72,7 +76,7 @@ export function renderDashboard() {
   const cards = recs.length ? `<div class="rgrid" data-lbgroup>${[...seq].reverse().map(reportCard).join("")}</div>`
     : `<div class="card"><div class="dlane-empty">The library is empty. Press <b>Open PDFs</b> and drop a Fluent report; it is uploaded for everyone, its numbers read off the report, and a card appears here.</div></div>`;
 
-  return { stats, trends: `${chartCard("Downforce", "downforce", " N", 0, "var(--accent)")}${chartCard("Drag", "drag", " N", 0, "var(--gold)")}`, viewsCard, count: recs.length, cards };
+  return { stats, trends: `${chartCard("Downforce, whole car", "downforce", " N", 0, "var(--accent)")}${chartCard("Drag, whole car", "drag", " N", 0, "var(--gold)")}`, viewsCard, count: recs.length, cards };
 }
 
 /* Before the first snapshot: the page's shape, not "the library is empty". */
@@ -188,7 +192,7 @@ function paintSelbar(root) {
 }
 
 function reportCard(r) {
-  const h = headline(r.results);
+  const h = headlineOf(r);
   const open = S.docs.some(d => d.reportId === r.id);
   const thumb = r.thumb && r.thumb.url
     ? `<img class="phimg rthumb" loading="lazy" src="${esc(r.thumb.url)}" data-lb-src="${esc(r.thumb.url)}" data-lb-name="${esc(r.name + " · " + r.thumb.panel)}" alt="${esc(r.thumb.panel)} from ${esc(r.name)}">
@@ -199,7 +203,7 @@ function reportCard(r) {
   return `<div class="card rcard${open ? " open" : ""}${sel ? " sel" : ""}" data-id="${esc(r.id)}">
     <label class="rsel" title="Select to compare"><input type="checkbox"${sel ? " checked" : ""} aria-label="Select ${esc(r.name)} to compare"></label>
     ${thumb}
-    <div class="rcard-hd"><b class="rname" title="${esc(r.name)}">${esc(r.name)}</b>${Number.isInteger(r.dp) ? `<span class="pill">DP ${r.dp}</span>` : ""}</div>
+    <div class="rcard-hd"><b class="rname" title="${esc(r.name)}">${esc(r.name)}</b>${Number.isInteger(r.dp) ? `<span class="pill">DP ${r.dp}</span>` : ""}${h.half ? `<span class="pill" title="Half-car simulation: forces and coefficients shown doubled to the whole car. Change it from the ⋯ menu.">½ car ×2</span>` : `<span class="pill" title="Full-car simulation: numbers as Fluent printed them. Change it from the ⋯ menu.">full car</span>`}</div>
     <div class="tny">${shortDate(r.createdAt)}${m.analyst ? " · " + esc(m.analyst) : ""}${m.cells ? " · " + fmtN(m.cells / 1e6, 1) + " M cells" : ""} · ${fmtMB(r.size)}</div>
     ${r.note ? `<div class="rnote">${esc(r.note)}</div>` : `<button class="link rnote none" onclick="cfd.editNote('${esc(r.id)}', this)">Add a note about this run</button>`}
     <div class="numrow">
