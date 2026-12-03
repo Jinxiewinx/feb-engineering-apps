@@ -10,6 +10,20 @@
    own, then Re-sync snaps everything back to whichever column you last touched.
    That is the "look at this one bit closer, then carry on together" move.
 
+   Alignment (2026-12-03). Two reports rarely put the same plot at the same
+   strip position: one with a longer Report Definitions block or an extra
+   plot pushes everything after it down, so "same distance from the top" is
+   the wrong pairing. Each column therefore carries an OFFSET in strip points
+   (S.align[doc.id]), and tracking keeps the columns that far apart rather
+   than level: column y = base + offset. Offsets are set three ways:
+     - unlock (Free), scroll each report to where it matches, lock again:
+       locking keeps the columns where they are;
+     - Option/Alt + scroll over one column while synced slides that column
+       alone;
+     - jumping to a plot (search, j/k, Panels) lines every column up at that
+       plot, and the offsets stay.
+   Re-sync clears them all. Points, not pixels, so zoom does not disturb it.
+
    Zoom is a gesture, not a stream of relayouts (2026-09-24). While a pinch is
    in flight the strip is scaled with a CSS transform about the point under the
    fingers, which the compositor does without touching layout or pdf.js; 120 ms
@@ -31,9 +45,50 @@ let leader = 0;                  // last column the user actually scrolled
 let quietUntil = 0;              // programmatic smooth scroll in flight: do not mirror
 let mirrorFrame = 0;
 
+/* A column's alignment offset, in strip points. Kept on S, by document, so it
+   survives a tab switch or a column being added. */
+const offOf = (c) => (S.align && S.align[c.doc.id]) || 0;
+function setOff(c, v) {
+  S.align ||= {};
+  if (Math.abs(v) < 0.5) delete S.align[c.doc.id]; else S.align[c.doc.id] = v;
+  paintOff(c);
+}
+/* The shared position every column is offset from. */
+const baseOf = (c) => stripTop(c) - offOf(c);
+
+/* Offsets are measured from the leftmost report, which always reads 0, so
+   the header badge sits on the reports that are shifted relative to it,
+   whichever one was moved. */
+function normaliseOffsets() {
+  if (!cols.length) return;
+  const o0 = offOf(cols[0]);
+  if (o0) for (const c of cols) setOff(c, offOf(c) - o0);
+}
+
+/* Make the current on-screen positions the alignment: each column's offset
+   becomes its distance from the leftmost one. */
+function captureOffsets() {
+  if (cols.length < 2) return;
+  const y0 = stripTop(cols[0]);
+  for (const c of cols) setOff(c, c === cols[0] ? 0 : stripTop(c) - y0);
+}
+
+/* The column header says when a report is shifted, and clicking that clears
+   just its shift. */
+function paintOff(c) {
+  const b = c.offEl; if (!b) return;
+  const v = offOf(c);
+  b.hidden = cols.length < 2 || !v;
+  b.textContent = `${v > 0 ? "+" : "−"}${Math.round(Math.abs(v))} pt`;
+  b.title = `Aligned ${Math.round(Math.abs(v))} pt ${v > 0 ? "further down" : "further up"} than the others. Click to clear.`;
+}
+export const alignmentActive = () => cols.length > 1 && cols.some(c => offOf(c));
+
+/* Locking keeps the columns where they are now: whatever was lined up by
+   hand while Free becomes the alignment. */
 export function setSync(on) {
   S.sync = on;
-  if (on) resyncColumns();
+  if (on) captureOffsets();
 }
 
 /* Re-sync realigns the columns AND turns tracking back on. Matching them once
@@ -41,6 +96,7 @@ export function setSync(on) {
    next scroll pulled them apart again. "Snap back to tracking" is one action. */
 export function resyncAndLock() {
   S.sync = true;
+  for (const c of cols) setOff(c, 0);
   matchZoomToLeader();
   resyncColumns();
 }
@@ -57,6 +113,7 @@ function setTop(c, top) {
   c.expect = c.scroller.scrollTop;
 }
 function scrollToStrip(c, absY, smooth) {
+  absY = Math.max(0, absY);
   const top = absY * c.scale + COL_GAP;
   if (smooth && !reduceMotion()) {
     quietUntil = performance.now() + 900;
@@ -67,18 +124,28 @@ function scrollToStrip(c, absY, smooth) {
 export function resyncColumns() {
   if (!cols.length) return;
   const src = cols[Math.min(leader, cols.length - 1)];
-  const y = stripTop(src);
-  for (const c of cols) if (c !== src) { scrollToStrip(c, y); requestDraw(c); }
+  const base = baseOf(src);
+  for (const c of cols) if (c !== src) { scrollToStrip(c, base + offOf(c)); requestDraw(c); }
 }
 
+/* Every column to its own copy of the plot. The plot sits at a different
+   strip position in each report, so this is also an alignment: the offsets
+   become the differences, and scrolling on from here keeps them level. A
+   report without the plot keeps its offset and follows along. */
 export function scrollToPanel(panelId) {
-  for (const c of cols) {
-    const p = c.doc.index.panels.find(q => q.id === panelId);
-    if (!p) continue;
-    scrollToStrip(c, p.absY - 10, true);
-    markPanel(c, p);
+  const hits = cols.map(c => c.doc.index.panels.find(q => q.id === panelId));
+  const ref = hits.findIndex(Boolean);
+  if (ref < 0) return;
+  const refY = hits[ref].absY, base = refY - 10 - offOf(cols[ref]);
+  for (const [i, c] of cols.entries()) {
+    const p = hits[i];
+    if (p) setOff(c, p.absY - refY);
+    scrollToStrip(c, p ? p.absY - 10 : base + offOf(c), true);
+    if (p) markPanel(c, p);
     requestDraw(c);
   }
+  normaliseOffsets();
+  leader = ref;
 }
 
 /* Flash a box around the panel that was jumped to. In a wall of near-identical
@@ -105,6 +172,7 @@ export function renderPages(main) {
     col.innerHTML = `<div class="vcol-h">
       <span class="swatch" style="background:${doc.color}"></span>
       <span class="nm">${esc(doc.name)}</span>
+      <button class="offbadge" hidden></button>
       <span class="meta">${doc.index.numPages} pages</span>
     </div>`;
 
@@ -114,9 +182,13 @@ export function renderPages(main) {
     col.appendChild(scroller);
     wrap.appendChild(col);
 
-    cols.push({ doc, scroller, strip, scale: 1, zoom: S.fit ? 1 : S.zoom, slots: [], width: 0 });
+    cols.push({ doc, scroller, strip, scale: 1, zoom: S.fit ? 1 : S.zoom, slots: [], width: 0, offEl: col.querySelector(".offbadge") });
   }
   main.appendChild(wrap);
+  for (const c of cols) {
+    paintOff(c);
+    c.offEl.onclick = () => { setOff(c, 0); resyncColumns(); };
+  }
 
   // Width is known only once the columns are in the DOM.
   for (const c of cols) {
@@ -131,6 +203,19 @@ export function renderPages(main) {
        is the other habit people have. preventDefault stops the browser zooming
        the whole UI out from under the app. */
     c.scroller.addEventListener("wheel", (e) => {
+      /* Option/Alt + scroll over one column while synced: slide that report
+         alone and keep the new alignment. The others hold still. */
+      if (e.altKey && !e.ctrlKey && !e.metaKey && S.sync && cols.length > 1) {
+        e.preventDefault();
+        const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * c.scroller.clientHeight : e.deltaY;
+        const other = cols.find(o => o !== c);
+        const base = baseOf(other);
+        setTop(c, c.scroller.scrollTop + dy);
+        setOff(c, stripTop(c) - base);
+        normaliseOffsets();
+        requestDraw(c);
+        return;
+      }
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       /* A trackpad pinch sends a stream of small deltas; a mouse wheel with ctrl
@@ -150,7 +235,7 @@ export function renderPages(main) {
       requestDraw(c);
       if (performance.now() < quietUntil) return;
       leader = i;
-      S.pagesPos = { y: stripTop(c), panelId: S.panelId };
+      S.pagesPos = { y: baseOf(c), panelId: S.panelId };
       if (S.sync && cols.length > 1) requestMirror(c);
     }, { passive: true });
 
@@ -176,7 +261,7 @@ export function renderPages(main) {
   // scroll position, unless a different panel was picked since.
   const pos = S.pagesPos;
   const p = S.panelId && ready[0]?.index.panels.find(q => q.id === S.panelId);
-  if (pos && pos.panelId === S.panelId) for (const c of cols) setTop(c, pos.y * c.scale + COL_GAP);
+  if (pos && pos.panelId === S.panelId) for (const c of cols) setTop(c, Math.max(0, pos.y + offOf(c)) * c.scale + COL_GAP);
   else if (p) for (const c of cols) scrollToStrip(c, p.absY - 10);
   cols.forEach(draw);
 }
@@ -185,8 +270,8 @@ export function renderPages(main) {
 function requestMirror(src) {
   cancelAnimationFrame(mirrorFrame);
   mirrorFrame = requestAnimationFrame(() => {
-    const y = stripTop(src);
-    for (const o of cols) if (o !== src) { setTop(o, y * o.scale + COL_GAP); requestDraw(o); }
+    const base = baseOf(src);
+    for (const o of cols) if (o !== src) { setTop(o, Math.max(0, base + offOf(o)) * o.scale + COL_GAP); requestDraw(o); }
   });
 }
 

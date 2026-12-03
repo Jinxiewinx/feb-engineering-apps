@@ -7,6 +7,23 @@ relearn navigation, Minor for a new capability, Patch for fixes and copy.
 
 ---
 
+## cfd-v0.5.0 — 2026-12-03
+
+Reports with different amounts of text line up in Pages.
+
+- **Sync keeps an alignment.** One report with a longer Report Definitions
+  block pushed every plot below it down (narrow_ut_version vs fwing
+  separation fix: 497 pt, about a page), and Synced kept them that far
+  out. Now: switch to Free, scroll each report until the plots match,
+  switch back to Synced, and they scroll together at that offset.
+- **Option/Alt + scroll** over one report slides just that one while
+  synced.
+- **Jumping to a plot** (search, `j`/`k`, Panels) lines every report up at
+  that plot, and scrolling on keeps them lined up.
+- The shifted report's header shows the offset; click it to clear it.
+  **Re-sync** clears all of them. Links and saved views carry the
+  alignment.
+
 ## cfd-v0.4.1 — 2026-12-01
 
 Downforce and drag are now for the whole car.

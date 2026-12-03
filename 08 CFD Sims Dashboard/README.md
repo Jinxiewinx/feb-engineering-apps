@@ -23,8 +23,14 @@ Viewer** opens them all at once; the filter box over the cards (or `/`)
 narrows them by name, note or DP. A card's ⋯ renames it, edits its note, or
 deletes it; a delete can be undone for six seconds from the toast.
 
-In the Viewer, Pages scroll together, Panels puts the same named plot from
-every report side by side, Overlay lays one over another (blend, swipe, or
+In the Viewer, Pages scroll together, and keep an alignment: when one
+report has more text above its plots (a longer Report Definitions block, an
+extra plot), switch **Synced** to **Free**, scroll each report until the
+plots line up, and switch back; they then scroll together that far apart.
+Option/Alt + scroll over one report nudges just that one, jumping to a plot
+lines every report up at it, the shifted report's header shows by how much
+(click to clear), and **Re-sync** clears it all. Panels puts the same named
+plot from every report side by side, Overlay lays one over another (blend, swipe, or
 a difference map that reads 0.00% for identical reports), Summary diffs the
 mesh and solver numbers. **Save view** keeps what is open, with the tab, the
 plot and the overlay, as a named view on the Dashboard for everyone.

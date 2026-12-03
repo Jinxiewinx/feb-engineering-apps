@@ -145,6 +145,15 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--blue)
 .vcol-h .swatch { width: 9px; height: 9px; border-radius: 3px; flex: none; }
 .vcol-h .nm { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vcol-h .meta { color: var(--faint); margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A report shifted to line up with the others: how far, and a click clears it. */
+.vcol-h .offbadge {
+  margin-left: auto; padding: 1px 7px; border-radius: 999px; font-size: 11px; line-height: 16px;
+  color: var(--blue); background: transparent; border: 1px solid rgba(76,141,216,.45);
+  font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap;
+}
+.vcol-h .offbadge:hover { border-color: var(--blue); }
+.vcol-h .offbadge[hidden] { display: none; }
+.vcol-h .offbadge:not([hidden]) + .meta { margin-left: 0; }
 .scroller { flex: 1; overflow: auto; padding: 14px 0 40px; scroll-behavior: auto; }
 /* Positioned here rather than inline on every box. The strip is also what a
    pinch scales with a transform before the zoom is committed (pages.js). */

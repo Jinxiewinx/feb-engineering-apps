@@ -35,7 +35,7 @@ import { $, el, esc, toast, fmtMB, shortDate } from "./util.js";
 export { $, el, esc, toast };
 
 /* Bumped by hand at release time; tags are cfd-vX.Y.Z (see README). */
-export const APP_VERSION = "0.4.1";
+export const APP_VERSION = "0.5.0";
 
 /* ---------- boot splash ----------
    index.html paints it before this module (and pdf.js behind it) has even
@@ -139,6 +139,7 @@ export const S = {
   libError: null,
   addToLibrary: true,    // the checkbox: local files are uploaded as they open
   pagesPos: null,        // { y, panelId }: where the page view was, in strip points
+  align: {},             // doc id -> strip-point offset: how far each report is shifted to line up (pages.js)
   hidden: new Set(),     // report ids deleted here, waiting out their Undo
   sel: new Set(),        // report ids ticked on the Dashboard to compare
 };
@@ -604,6 +605,12 @@ export function currentQuery() {
   if (S.page === "viewer") p.set("p", "viewer");
   if (ids.length) p.set("open", ids.join(","));
   if (S.tab !== "pages") p.set("tab", S.tab);
+  // Alignment, one offset per open report in the same order, when any is set.
+  const shown = S.docs.filter(d => d.reportId && ids.includes(d.reportId));
+  if (shown.length > 1 && shown.some(d => S.align[d.id])) {
+    const byRep = new Map(shown.map(d => [d.reportId, Math.round(S.align[d.id] || 0)]));
+    p.set("align", ids.map(id => byRep.get(id) || 0).join(","));
+  }
   if (S.panelId && S.tab !== "pages") p.set("panel", S.panelId);
   if (S.tab === "overlay") {
     if (S.overlay.mode !== "swipe") p.set("mode", S.overlay.mode);
@@ -634,6 +641,11 @@ async function applyUrl(qs = location.search) {
   await openReports(ids.map(id => S.library.find(r => r.id === id)).filter(Boolean), { quiet: true });
   if (missing.length) toast(`Not in the library any more: ${missing.join(", ")}`, "err");
   if (panel && panelRows().some(r => r.id === panel)) S.panelId = panel;
+  const align = (p.get("align") || "").split(",").map(Number);
+  ids.forEach((id, i) => {
+    const d = S.docs.find(d => d.reportId === id);
+    if (d && Number.isFinite(align[i]) && align[i]) S.align[d.id] = align[i];
+  });
   if (Number.isInteger(a) && p.has("a")) S.overlay.a = Math.min(a, Math.max(0, S.docs.length - 1));
   if (Number.isInteger(b) && p.has("b")) S.overlay.b = Math.min(b, Math.max(0, S.docs.length - 1));
   render(); renderChrome(); syncUrl();
@@ -659,8 +671,8 @@ function buildViewer() {
       <select id="mobilepick" title="Pick a report from the library"></select>
       <div class="spacer"></div>
       <div class="ctl" id="synccontrols">
-        <button id="synctoggle" class="tgl on" title="Lock scrolling together (S)"><span class="ico">⇅</span><span class="lbl">Synced</span></button>
-        <button id="resync" title="Snap every report back to the leader (R)">Re-sync</button>
+        <button id="synctoggle" class="tgl on" title="Lock scrolling together (S). To line reports up by hand: switch to Free, scroll each one into place, switch back. Or hold Option/Alt and scroll over one report."><span class="ico">⇅</span><span class="lbl">Synced</span></button>
+        <button id="resync" title="Clear any alignment and snap every report level with the one you last scrolled (R)">Re-sync</button>
       </div>
       <div class="ctl zoom">
         <button id="zoomout" title="Zoom out">−</button>
@@ -1059,7 +1071,7 @@ addEventListener("keydown", e => {
 function showShortcuts() {
   const rows = [
     ["Viewer", ""], ["/", "find a plot or text"], ["j  k", "next / previous plot"], ["1 – 4", "Pages, Panels, Overlay, Summary"],
-    ["+  −  0", "zoom in, out, fit"], ["⌘/Ctrl + scroll", "zoom around the pointer"], ["pinch", "the same, on a trackpad"], ["S", "sync scrolling on / off"], ["R", "re-sync to the column you last scrolled"],
+    ["+  −  0", "zoom in, out, fit"], ["⌘/Ctrl + scroll", "zoom around the pointer"], ["pinch", "the same, on a trackpad"], ["S", "sync on / off (locking keeps the reports where they are)"], ["⌥/Alt + scroll", "slide one report to line it up"], ["R", "clear alignment, re-sync to the last scrolled"],
     ["Dashboard", ""], ["/", "filter the reports"], ["Enter", "open the first match"],
     ["Anywhere", ""], ["?", "this list"], ["Esc", "close a menu, the picture viewer, this list"],
   ];

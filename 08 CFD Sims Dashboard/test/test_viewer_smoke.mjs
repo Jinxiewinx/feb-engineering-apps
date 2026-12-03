@@ -121,6 +121,42 @@ try {
   const sv = await page.evaluate(() => window.__stub.savedViews[0]);
   t("Save view stores the query and the report ids", sv.query.includes("open=RPT-AAAAAAAA%2CRPT-BBBBBBBB") && sv.query.includes("tab=overlay") && sv.query.includes("mode=diff") && sv.reports.length === 2, JSON.stringify(sv));
 
+  /* Pages view alignment. Both columns are the same fixture, so any gap
+     between them is one this test made: unlock, slide B down 300 pt, lock,
+     and the gap must survive scrolling A, Option/Alt-scroll must move B
+     alone, the link must carry it, and Re-sync must clear it. */
+  await page.evaluate(() => { window.CFD.setViewTab("pages"); });
+  await page.waitForSelector(".vcol .scroller .pagewrap");
+  const colY = () => page.evaluate(() => [...document.querySelectorAll(".vcol")].map((col, i) => {
+    const sc = col.querySelector(".scroller"), box = col.querySelector(".pagewrap");
+    return (sc.scrollTop - 22) / (parseFloat(box.style.width) / window.CFD.S.docs[i].index.pages[0].width);
+  }));
+  const wheelOn = async (i, dy) => {
+    const r = await page.locator(".vcol .scroller").nth(i).boundingBox();
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+    await page.mouse.wheel(0, dy);
+    await page.waitForTimeout(250);
+  };
+  const ptPx = await page.evaluate(() => { const box = document.querySelector(".vcol .pagewrap"); return parseFloat(box.style.width) / window.CFD.S.docs[0].index.pages[0].width; });
+  await wheelOn(0, 2000);
+  await page.click("#synctoggle");                       // Free
+  await wheelOn(1, 300 * ptPx);
+  await page.click("#synctoggle");                       // Synced again: keeps the gap
+  let ys = await colY();
+  t("locking keeps a hand-set alignment", Math.abs((ys[1] - ys[0]) - 300) < 2, ys.map(v => v.toFixed(1)).join(" / "));
+  await wheelOn(0, 1500); await wheelOn(0, -400);
+  ys = await colY();
+  t("synced scrolling holds the alignment", Math.abs((ys[1] - ys[0]) - 300) < 2, ys.map(v => v.toFixed(1)).join(" / "));
+  t("the shifted column's header shows the offset", await page.evaluate(() => [...document.querySelectorAll(".offbadge")].filter(b => !b.hidden).map(b => b.textContent).join()) === "+300 pt");
+  t("the link carries the alignment", (await page.evaluate(() => window.CFD.currentQuery())).includes("align=0%2C300"));
+  const y0 = await colY();
+  await page.keyboard.down("Alt"); await wheelOn(1, 100 * ptPx); await page.keyboard.up("Alt");
+  ys = await colY();
+  t("Option/Alt + scroll slides one report alone", Math.abs(ys[0] - y0[0]) < 1 && Math.abs((ys[1] - ys[0]) - 400) < 2, ys.map(v => v.toFixed(1)).join(" / "));
+  await page.click("#resync"); await page.waitForTimeout(200);
+  ys = await colY();
+  t("Re-sync clears the alignment", Math.abs(ys[1] - ys[0]) < 1 && !(await page.evaluate(() => window.CFD.currentQuery())).includes("align="));
+
   // Panels view renders one column per report for the selected row.
   await page.evaluate(() => { window.CFD.S.tab = "panels"; window.CFD.render(); window.CFD.renderChrome(); });
   await page.waitForFunction(() => document.querySelectorAll("#vmain canvas").length >= 2, null, { timeout: 30000 });
