@@ -76,7 +76,7 @@ export function renderDashboard() {
   const cards = recs.length ? `<div class="rgrid" data-lbgroup>${[...seq].reverse().map(reportCard).join("")}</div>`
     : `<div class="card"><div class="dlane-empty">The library is empty. Press <b>Open PDFs</b> and drop a Fluent report; it is uploaded for everyone, its numbers read off the report, and a card appears here.</div></div>`;
 
-  return { stats, trends: `${chartCard("Downforce, whole car", "downforce", " N", 0, "var(--accent)")}${chartCard("Drag, whole car", "drag", " N", 0, "var(--gold)")}`, viewsCard, count: recs.length, cards };
+  return { stats, trends: `${chartCard("Downforce, whole car", "downforce", " N", 0, "var(--accent)")}${chartCard("Drag, whole car", "drag", " N", 0, "var(--gold)")}${chartCard("Cl/Cd", "ld", "", 2, "var(--purple)")}`, viewsCard, count: recs.length, cards };
 }
 
 /* Before the first snapshot: the page's shape, not "the library is empty". */
@@ -85,7 +85,7 @@ function skeleton() {
   const card = `<div class="card rcard skel"><div class="rthumb skel-block"></div><span class="skel-line"></span><span class="skel-line short"></span></div>`;
   return `<div class="dboard-cfd" aria-busy="true">
     <div class="stat-row dstats">${tile.repeat(4)}</div>
-    <div class="trend-row"><div class="card trend-card skel-block tall"></div><div class="card trend-card skel-block tall"></div></div>
+    <div class="trend-row">${`<div class="card trend-card skel-block tall"></div>`.repeat(3)}</div>
     <div class="bmod-hd rgrid-hd"><span>Reports</span></div>
     <div class="rgrid">${card.repeat(3)}</div>
   </div>`;

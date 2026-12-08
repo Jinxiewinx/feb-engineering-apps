@@ -7,6 +7,16 @@ relearn navigation, Minor for a new capability, Patch for fixes and copy.
 
 ---
 
+## cfd-v0.6.0 — 2026-12-08
+
+The Dashboard plots Cl/Cd across runs.
+
+- **Cl/Cd trend chart.** A third chart beside downforce and drag shows
+  whole-car Cl/Cd for each design point, the same value as the L/D tile.
+  The charts share one row on a wide screen and stack on a narrow one.
+
+---
+
 ## cfd-v0.5.0 — 2026-12-03
 
 Reports with different amounts of text line up in Pages.

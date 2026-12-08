@@ -8,8 +8,8 @@
    (route interception, so nothing is left in app/), and checks the shell,
    the Dashboard, the viewer and the URL round trip:
 
-     - the Dashboard is the landing page: stat tiles, two trend charts with a
-       point per report, a saved view, a card per report with its thumbnail;
+     - the Dashboard is the landing page: stat tiles, three trend charts (downforce,
+       drag, Cl/Cd) with a point per report, a saved view, a card per report with its thumbnail;
      - a card's Open lands in the viewer with that report open;
      - ?open=A,B&tab=overlay&mode=diff restores two library reports, the tab
        and the overlay mode from the URL;
@@ -71,7 +71,7 @@ try {
   // The stub's −501 N is a half-car run, so the tile shows the whole car.
   t("downforce tile shows positive newtons for the whole car", (await page.evaluate(() => document.querySelector(".dstats .bignum").textContent)).trim().replace(/[,\u202f\u00a0]/g, "") === "1002 N");
   t("half-car cards say so", await page.evaluate(() => [...document.querySelectorAll(".rcard .pill")].some(p => p.textContent === "½ car ×2")));
-  t("two trend charts with a point per report", await page.evaluate(() => document.querySelectorAll("svg.trend").length === 2 && document.querySelectorAll("svg.trend .dot").length === 4));
+  t("three trend charts with a point per report", await page.evaluate(() => document.querySelectorAll("svg.trend").length === 3 && document.querySelectorAll("svg.trend .dot").length === 6));
   t("saved view listed", await page.evaluate(() => document.querySelectorAll(".vrow").length === 1 && document.querySelector(".vrow b").textContent === "22 vs 23 swipe"));
   t("a card per report with thumbnail, DP pill and numbers", await page.evaluate(() => document.querySelectorAll(".rcard").length === 2 && document.querySelectorAll(".rcard img.rthumb").length === 2 && document.querySelector(".rcard .pill").textContent === "DP 23"));
   if (process.env.SHOTS) { await page.screenshot({ path: process.env.SHOTS + "/dashboard.png" }); }
@@ -181,7 +181,7 @@ try {
   // Back to the Dashboard: the new card is there, three points per chart.
   await page.click(".sb-item:not(.active)");
   await page.waitForFunction(() => window.CFD.S.page === "dashboard" && document.querySelectorAll(".rcard").length === 3, null, { timeout: 5000 });
-  t("Dashboard shows the new report with three points per chart", await page.evaluate(() => document.querySelectorAll("svg.trend .dot").length === 6));
+  t("Dashboard shows the new report with three points per chart", await page.evaluate(() => document.querySelectorAll("svg.trend .dot").length === 9));
   // Opening a saved view replaces what is open with the view's reports and settings.
   await page.click(".vrow .vopen");
   await page.waitForFunction(() => window.CFD.S.page === "viewer" && window.CFD.S.docs.length === 2 && window.CFD.S.docs.every(d => d.index) && window.CFD.S.tab === "overlay", null, { timeout: 60000 });

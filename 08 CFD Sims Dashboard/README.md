@@ -14,7 +14,7 @@ on Firebase, its own Firebase project, where data lives).
 The site opens on the **Dashboard**: the latest design point's downforce,
 drag and L/D (whole car: the runs are half-car on a symmetry plane, so the
 Dashboard doubles Fluent's forces; a full-car run is marked from its ⋯
-menu), two trend charts by design point, the team's saved views, and
+menu), three trend charts by design point (downforce, drag, Cl/Cd), the team's saved views, and
 a card per report with a thumbnail of its `stat-car-0` contour (or the first
 contour it has, named under the picture), when it was uploaded, who ran it,
 a note, and its numbers. Open on a card puts that report in the **Viewer**
