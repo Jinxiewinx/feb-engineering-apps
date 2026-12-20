@@ -162,5 +162,31 @@ export function headline(results, half = true) {
   const cd = typeof t.cd === "number" ? t.cd * k : null;
   return { downforce, drag, ld, cl, cd, half };
 }
-/* The same, from a library record, honouring its half/full flag. */
-export const headlineOf = rec => headline(rec && rec.results, isHalfCar(rec));
+/* Numbers a person typed in because the PDF read was wrong (cfd-v0.7.0):
+   meta.override = { downforce?, drag? }, whole-car newtons as the Dashboard
+   shows them, so they do not depend on the half/full flag. Like fullCar,
+   this is set by a person and never read off the PDF. */
+export const EDITABLE = ["downforce", "drag"];
+export function overrideOf(rec) {
+  const o = rec && rec.meta && rec.meta.override;
+  if (!o || typeof o !== "object") return null;
+  const out = {};
+  for (const k of EDITABLE) if (typeof o[k] === "number" && Number.isFinite(o[k])) out[k] = o[k];
+  return Object.keys(out).length ? out : null;
+}
+
+/* The same, from a library record, honouring its half/full flag and any
+   hand-entered correction. A corrected force carries its coefficient with
+   it (fixed reference area, so Cl and Cd scale with the force) and L/D is
+   recomputed. `read` keeps what the PDF said; `edited` says which changed. */
+export function headlineOf(rec) {
+  const h = headline(rec && rec.results, isHalfCar(rec));
+  const o = overrideOf(rec);
+  const out = { ...h, read: { downforce: h.downforce, drag: h.drag }, edited: {} };
+  if (!o) return out;
+  const scale = (c, from, to) => c != null && from ? c * to / from : null;
+  if ("downforce" in o) { out.downforce = o.downforce; out.edited.downforce = true; out.cl = scale(h.cl, h.downforce, o.downforce); }
+  if ("drag" in o) { out.drag = o.drag; out.edited.drag = true; out.cd = scale(h.cd, h.drag, o.drag); }
+  out.ld = out.downforce != null && out.drag ? out.downforce / out.drag : null;
+  return out;
+}

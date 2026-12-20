@@ -27,7 +27,7 @@ import { renderPanelView } from "./panels.js";
 import { renderOverlay } from "./compare.js";
 import { renderSummary } from "./summary.js";
 import { renderSearch, focusSearch } from "./search.js";
-import { resultsFrom, dpFrom, metaFrom, isHalfCar } from "./extract.js";
+import { resultsFrom, dpFrom, metaFrom, isHalfCar, headlineOf, overrideOf } from "./extract.js";
 import * as lib from "./library.js";
 import * as shell from "./shell.js";
 import { paintDashboard } from "./dashboard.js";
@@ -35,7 +35,7 @@ import { $, el, esc, toast, fmtMB, shortDate } from "./util.js";
 export { $, el, esc, toast };
 
 /* Bumped by hand at release time; tags are cfd-vX.Y.Z (see README). */
-export const APP_VERSION = "0.6.0";
+export const APP_VERSION = "0.7.0";
 
 /* ---------- boot splash ----------
    index.html paints it before this module (and pdf.js behind it) has even
@@ -302,9 +302,10 @@ async function backfill(doc, rec) {
   const hasNums = rec.results && rec.results.total, hasMeta = rec.meta && Object.keys(rec.meta).length;
   if (!hasNums || rec.dp == null || !hasMeta) {
     const ex = extractAll(doc, rec.name);
-    // fullCar is set by a person, not read off the PDF: carry it over, or
-    // re-extracting meta would quietly turn a full-car run back into half.
+    // fullCar and override are set by a person, not read off the PDF: carry
+    // them over, or re-extracting meta would quietly undo them.
     if (rec.meta && rec.meta.fullCar === true) ex.meta = { ...ex.meta, fullCar: true };
+    if (rec.meta && rec.meta.override) ex.meta = { ...ex.meta, override: rec.meta.override };
     // Only what actually changed, so a report with no numbers is not
     // rewritten with the same empty map on every open.
     for (const k of ["dp", "results", "meta"]) if (stable(ex[k]) !== stable(rec[k])) patch[k] = ex[k];
@@ -482,6 +483,36 @@ export async function setHalfCar(id, half) {
   } catch (e) { toast("Could not save: " + (e?.message || e), "err"); }
 }
 
+/* Correct the numbers by hand when the PDF read is wrong. Whole-car
+   newtons, as the Dashboard shows them; an empty field goes back to what the
+   PDF said. Stored as meta.override (rules already let anyone write meta),
+   so the correction is shared and survives a re-read. */
+const fmtField = v => v == null ? "" : String(Math.round(v * 10) / 10);
+export async function editNumbers(id, anchor) {
+  const rec = recById(id); if (!rec) return;
+  const h = headlineOf(rec), o = overrideOf(rec) || {};
+  const pdf = k => h.read[k] == null ? "not found in the PDF" : `PDF: ${fmtField(h.read[k])}`;
+  const ans = await menu.numbers(anchor, {
+    title: `Correct the numbers for ${rec.name}`,
+    fields: [
+      { key: "downforce", label: "Downforce", value: o.downforce, placeholder: pdf("downforce"), unit: "N" },
+      { key: "drag", label: "Drag", value: o.drag, placeholder: pdf("drag"), unit: "N" },
+    ],
+    hint: "Whole car. Leave a field empty to use the PDF's number. Cl, Cd and L/D follow. Everyone sees the change.",
+    reset: Object.keys(o).length ? "Use the PDF's numbers" : null,
+  });
+  if (ans == null) return;
+  const next = {};
+  if (ans !== "reset") for (const k of ["downforce", "drag"]) if (ans[k] != null && ans[k] !== h.read[k]) next[k] = ans[k];
+  if (stable(next) === stable(o)) return;
+  const meta = { ...(rec.meta || {}) };
+  if (Object.keys(next).length) meta.override = next; else delete meta.override;
+  try {
+    await lib.patch(rec.id, { meta });
+    toast(Object.keys(next).length ? `${rec.name}: numbers corrected by hand` : `${rec.name}: back to the PDF's numbers`, "info");
+  } catch (e) { toast("Could not save: " + (e?.message || e), "err"); }
+}
+
 /* Delete hides the report at once and offers Undo for a few seconds; the
    library only loses it when that runs out (or the page is closed). */
 const pendingDeletes = new Map();   // id -> timer
@@ -518,6 +549,7 @@ export function reportMenu(id, anchor) {
     ...(S.page === "dashboard" ? [{ label: open ? "Show in Viewer" : "Open in Viewer", run: () => openInViewer(id) }, "-"] : []),
     { label: "Rename…", run: () => renameReport(id, anchor) },
     { label: rec.note ? "Edit note…" : "Add a note…", run: () => editNote(id, anchor) },
+    { label: overrideOf(rec) ? "Edit corrected numbers…" : "Correct the numbers…", run: () => editNumbers(id, anchor) },
     { label: isHalfCar(rec) ? "Mark as full-car run" : "Mark as half-car run", run: () => setHalfCar(id, !isHalfCar(rec)) },
     "-",
     { label: "Delete…", danger: true, run: () => deleteReport(id, anchor) },
@@ -1091,7 +1123,7 @@ addEventListener("resize", () => {
 /* Inline handlers in shell and dashboard markup. */
 window.cfd = {
   setTab, pick, saveView, openView, renameView, deleteView,
-  openInViewer, renameReport, editNote, setHalfCar, deleteReport, reportMenu, prefetch,
+  openInViewer, renameReport, editNote, editNumbers, setHalfCar, deleteReport, reportMenu, prefetch,
   closeLightbox: shell.closeLightbox, lbStep: shell.lbStep,
 };
 

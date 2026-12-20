@@ -98,6 +98,43 @@ export function ask(anchor, { title, value = "", placeholder = "", ok = "Save", 
   return p;
 }
 
+/* A few number fields. fields: [{ key, label, value, placeholder, unit }].
+   Resolves to { key: number | null } (an empty field is null), or null if
+   dismissed. `reset` adds a button on the left that resolves to "reset". */
+export function numbers(anchor, { title, fields, hint, ok = "Save", reset } = {}) {
+  const node = el("form", "pop popask popnums");
+  node.noValidate = true;
+  node.innerHTML = `<div class="pop-title">${esc(title || "")}</div>
+    ${fields.map((f, i) => `<label class="pop-num"><span>${esc(f.label)}</span>
+      <input id="pop-n${i}" name="${esc(f.key)}" inputmode="decimal" autocomplete="off" placeholder="${esc(f.placeholder || "")}" value="${f.value == null ? "" : esc(String(f.value))}">
+      <span class="tny">${esc(f.unit || "")}</span></label>`).join("")}
+    ${hint ? `<div class="pop-hint">${esc(hint)}</div>` : ""}
+    <div class="pop-err pop-hint" hidden></div>
+    <div class="pop-acts">${reset ? `<button type="button" class="ghost pop-reset">${esc(reset)}</button><span style="flex:1"></span>` : ""}<button type="button" class="ghost pop-cancel">Cancel</button><button type="submit" class="primary">${esc(ok)}</button></div>`;
+  const inputs = [...node.querySelectorAll("input")];
+  node.onsubmit = (e) => {
+    e.preventDefault();
+    const out = {};
+    for (const inp of inputs) {
+      const raw = inp.value.trim().replace(/[,\s\u202f\u00a0]/g, "").replace(/N$/i, "");
+      if (!raw) { out[inp.name] = null; continue; }
+      const v = Number(raw);
+      if (!Number.isFinite(v)) {
+        const err = node.querySelector(".pop-err"); err.hidden = false;
+        err.textContent = `"${inp.value.trim()}" is not a number.`;
+        inp.focus(); inp.select(); return;
+      }
+      out[inp.name] = v;
+    }
+    close(out);
+  };
+  node.querySelector(".pop-cancel").onclick = () => close(null);
+  node.querySelector(".pop-reset")?.addEventListener("click", () => close("reset"));
+  const p = show(node, anchor);
+  inputs[0]?.focus({ preventScroll: true }); inputs[0]?.select();
+  return p;
+}
+
 /* Yes or no. Resolves true only on the confirm button. */
 export function confirmPop(anchor, { title, text = "", ok = "Delete", danger = true } = {}) {
   const node = el("div", "pop popask");

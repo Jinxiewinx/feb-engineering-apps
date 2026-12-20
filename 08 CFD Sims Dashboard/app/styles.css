@@ -368,6 +368,16 @@ svg.trend .lastlbl { fill: var(--ink); font-weight: 600; font-variant-numeric: t
 .numrow { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-top: 6px; border-top: 1px solid var(--line); margin-top: 2px; }
 .numrow > span { display: flex; flex-direction: column; min-width: 54px; }
 .numrow b { font-family: var(--font-display); font-size: 15px; color: var(--brand-ink); font-variant-numeric: tabular-nums; }
+/* Downforce and drag on a card open the correction popover. */
+.numrow > .numedit { display: flex; flex-direction: column; align-items: flex-start; min-width: 54px; background: none; border: none;
+  padding: 2px 4px; margin: -2px -4px; border-radius: 6px; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.numrow > .numedit:hover, .numrow > .numedit:focus-visible { background: var(--accent-soft); outline: none; }
+.numrow > .numedit.edited b { color: var(--gold); }
+.numrow > .numedit.edited .tny { color: var(--gold); }
+.popnums { width: 300px; }
+.pop-num { display: grid; grid-template-columns: 76px 1fr 14px; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; }
+.popask .pop-num input { width: 100%; font-variant-numeric: tabular-nums; }
+.pop-err { color: var(--bad); }
 .rcard-acts { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 6px; }
 
 /* ---------- lightbox (composites', without pinch-zoom) ---------- */

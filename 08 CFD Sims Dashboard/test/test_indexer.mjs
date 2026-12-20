@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { indexDocument, withContentSpace, matchPanels } from "../app/indexer.js";
-import { resultsFrom, dpFrom, metaFrom, headline, headlineOf, isHalfCar, reportDefs } from "../app/extract.js";
+import { resultsFrom, dpFrom, metaFrom, headline, headlineOf, isHalfCar, overrideOf, reportDefs } from "../app/extract.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SAMPLE = join(root, "test", "fixtures", "DP_22.pdf");
@@ -260,6 +260,22 @@ t("a half-car run is doubled to the whole car; L/D is not", () => {
   assert(Math.abs(half.ld - full.ld) < 1e-12, "L/D unchanged");
   assert(isHalfCar({ meta: {} }) && isHalfCar(null) && !isHalfCar({ meta: { fullCar: true } }), "flag");
   assert(headlineOf({ results: { total: R.total }, meta: { fullCar: true } }).downforce === full.downforce, "full-car record");
+});
+t("a hand-corrected force replaces the PDF's, and Cl, Cd, L/D follow", () => {
+  const base = headlineOf({ results: { total: R.total }, meta: {} });
+  assert(!base.edited.downforce && base.read.downforce === base.downforce, "no override: as read");
+  const h = headlineOf({ results: { total: R.total }, meta: { override: { downforce: 650 } } });
+  assert(h.downforce === 650 && h.edited.downforce && !h.edited.drag, "downforce overridden");
+  assert(Math.abs(h.read.downforce - 2 * 486.6432) < 1e-9, "PDF reading kept");
+  assert(h.drag === base.drag && h.cd === base.cd, "drag untouched");
+  assert(Math.abs(h.cl - base.cl * 650 / base.downforce) < 1e-12 && h.cl < 0, "Cl scales with the force, sign kept");
+  assert(Math.abs(h.ld - 650 / base.drag) < 1e-12, "L/D recomputed");
+  // Whole-car numbers: the half/full flag does not touch them.
+  assert(headlineOf({ results: { total: R.total }, meta: { fullCar: true, override: { downforce: 650 } } }).downforce === 650, "flag-independent");
+  // A report with no numbers at all can still be given some.
+  const bare = headlineOf({ results: {}, meta: { override: { downforce: 600, drag: 300 } } });
+  assert(bare.downforce === 600 && bare.drag === 300 && bare.ld === 2 && bare.cl === null, "no PDF numbers");
+  assert(overrideOf({ meta: { override: { downforce: "x", drag: NaN } } }) === null && overrideOf(null) === null, "junk ignored");
 });
 t("design point from the name, else from the PDF, else null", () => {
   assert(dpFrom("DP_22.pdf", "") === 22, "DP_22");

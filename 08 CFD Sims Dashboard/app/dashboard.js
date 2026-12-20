@@ -28,7 +28,18 @@ const dpLabel = r => Number.isInteger(r.dp) ? "DP " + r.dp : r.name.length > 8 ?
 
 /* Under a stat tile: what the number is. Whole car either way; a half-car
    run got there by doubling, and says so. */
-const carNote = h => h.downforce == null ? "" : `<div class="tny">${h.half ? "whole car · half-car sim ×2" : "whole car · full-car sim"}</div>`;
+const carNote = (h, k) => h[k] == null ? "" : h.edited[k]
+  ? `<div class="tny" title="Corrected by hand from the report's ⋯ menu">whole car · corrected by hand${h.read[k] != null ? ` (PDF read ${fmtN(h.read[k])} N)` : ""}</div>`
+  : `<div class="tny">${h.half ? "whole car · half-car sim ×2" : "whole car · full-car sim"}</div>`;
+
+/* A force on a card: a button that opens the correction popover. A
+   corrected one is marked, with the PDF's reading in its tooltip. */
+function forceCell(r, h, k, label) {
+  const v = h[k] == null ? "—" : fmtN(h[k]) + " N";
+  const ed = h.edited[k];
+  const tip = ed ? `Corrected by hand. The PDF read ${h.read[k] == null ? "nothing" : fmtN(h.read[k]) + " N"}. Click to change.` : "Wrong? Click to correct it.";
+  return `<button type="button" class="numedit${ed ? " edited" : ""}" title="${esc(tip)}" aria-label="${esc(label + " " + v + (ed ? ", corrected by hand" : "") + ". Correct it")}" onclick="cfd.editNumbers('${esc(r.id)}', this)"><b>${v}</b><span class="tny">${label}${ed ? " ✎" : ""}</span></button>`;
+}
 
 const visible = () => (S.library || []).filter(r => !S.hidden.has(r.id));
 
@@ -45,9 +56,9 @@ export function renderDashboard() {
 
   const stats = `<div class="stat-row dstats">
     <div class="stat-tile"><span class="bignum">${h.downforce == null ? "—" : fmtN(h.downforce) + " N"}</span>
-      <div class="stat-label">Downforce${latest ? " · " + esc(dpLabel(latest)) : ""}</div>${carNote(h)}${h.cl != null ? `<div class="tny">Cl ${fmtN(-h.cl, 3)}</div>` : ""}${delta(h.downforce, hp.downforce, 0)}</div>
+      <div class="stat-label">Downforce${latest ? " · " + esc(dpLabel(latest)) : ""}</div>${carNote(h, "downforce")}${h.cl != null ? `<div class="tny">Cl ${fmtN(-h.cl, 3)}</div>` : ""}${delta(h.downforce, hp.downforce, 0)}</div>
     <div class="stat-tile"><span class="bignum">${h.drag == null ? "—" : fmtN(h.drag) + " N"}</span>
-      <div class="stat-label">Drag${latest ? " · " + esc(dpLabel(latest)) : ""}</div>${carNote(h)}${h.cd != null ? `<div class="tny">Cd ${fmtN(h.cd, 3)}</div>` : ""}${delta(h.drag, hp.drag, 0)}</div>
+      <div class="stat-label">Drag${latest ? " · " + esc(dpLabel(latest)) : ""}</div>${carNote(h, "drag")}${h.cd != null ? `<div class="tny">Cd ${fmtN(h.cd, 3)}</div>` : ""}${delta(h.drag, hp.drag, 0)}</div>
     <div class="stat-tile"><span class="bignum">${h.ld == null ? "—" : fmtN(h.ld, 2)}</span>
       <div class="stat-label">L/D${latest ? " · " + esc(dpLabel(latest)) : ""}</div>${delta(h.ld, hp.ld, 2)}</div>
     <div class="stat-tile"><span class="bignum">${recs.length}</span>
@@ -207,8 +218,8 @@ function reportCard(r) {
     <div class="tny">${shortDate(r.createdAt)}${m.analyst ? " · " + esc(m.analyst) : ""}${m.cells ? " · " + fmtN(m.cells / 1e6, 1) + " M cells" : ""} · ${fmtMB(r.size)}</div>
     ${r.note ? `<div class="rnote">${esc(r.note)}</div>` : `<button class="link rnote none" onclick="cfd.editNote('${esc(r.id)}', this)">Add a note about this run</button>`}
     <div class="numrow">
-      <span><b>${h.downforce == null ? "—" : fmtN(h.downforce) + " N"}</b><span class="tny">downforce</span></span>
-      <span><b>${h.drag == null ? "—" : fmtN(h.drag) + " N"}</b><span class="tny">drag</span></span>
+      ${forceCell(r, h, "downforce", "downforce")}
+      ${forceCell(r, h, "drag", "drag")}
       <span><b>${h.ld == null ? "—" : fmtN(h.ld, 2)}</b><span class="tny">L/D</span></span>
       <span><b>${h.cl == null ? "—" : fmtN(-h.cl, 2)}</b><span class="tny">Cl</span></span>
       <span><b>${h.cd == null ? "—" : fmtN(h.cd, 3)}</b><span class="tny">Cd</span></span>

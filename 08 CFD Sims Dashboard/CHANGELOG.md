@@ -7,6 +7,20 @@ relearn navigation, Minor for a new capability, Patch for fixes and copy.
 
 ---
 
+## cfd-v0.7.0 — 2026-12-20
+
+Numbers the PDF read wrong can be corrected by hand.
+
+- **Correct the numbers.** Click a card's downforce or drag, or ⋯ →
+  Correct the numbers…, and type the whole-car value (a new report read
+  275 N of downforce where the car makes 650 N). Cl, Cd and L/D follow the
+  corrected force; the tiles and trend charts use it. The card marks a
+  corrected number ✎ and its tooltip and the stat tile give what the PDF
+  read. Stored as `meta.override`, shared, and kept when the report is
+  re-read. **Use the PDF's numbers** removes it.
+
+---
+
 ## cfd-v0.6.0 — 2026-12-08
 
 The Dashboard plots Cl/Cd across runs.

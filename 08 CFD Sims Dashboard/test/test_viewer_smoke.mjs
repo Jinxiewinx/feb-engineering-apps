@@ -83,6 +83,26 @@ try {
   await page.keyboard.press("Escape");
   t("Escape closes it", await page.evaluate(() => !document.querySelector("#lightbox.open")));
 
+  /* ---- correcting a number by hand ---- */
+  await page.click('.rcard[data-id="RPT-BBBBBBBB"] .numedit');
+  await page.waitForSelector(".popnums input");
+  t("clicking downforce opens the correction popover with the PDF's reading", await page.evaluate(() => document.querySelector(".popnums input").placeholder.replace(/[,\u202f]/g, "") === "PDF: 1002.4"), await page.evaluate(() => document.querySelector(".popnums input").placeholder));
+  await page.fill(".popnums input[name=downforce]", "650");
+  if (process.env.SHOTS) { await page.screenshot({ path: process.env.SHOTS + "/correct-popover.png" }); }
+  await page.press(".popnums input[name=downforce]", "Enter");
+  await page.waitForFunction(() => document.querySelector('.rcard[data-id="RPT-BBBBBBBB"] .numedit.edited'), null, { timeout: 5000 });
+  const ov = await page.evaluate(() => window.__stub.patches.at(-1));
+  t("the correction is stored as meta.override, whole car", ov.id === "RPT-BBBBBBBB" && ov.fields.meta.override.downforce === 650 && !("drag" in ov.fields.meta.override), JSON.stringify(ov));
+  t("the tile shows it and says what the PDF read", await page.evaluate(() => { const t = document.querySelector(".dstats .stat-tile"); return t.querySelector(".bignum").textContent.trim() === "650 N" && /corrected by hand \(PDF read 1[,\u202f]?002 N\)/.test(t.textContent); }));
+  if (process.env.SHOTS) { await page.screenshot({ path: process.env.SHOTS + "/corrected.png" }); }
+  await page.click('.rcard[data-id="RPT-BBBBBBBB"] .rcard-acts .icon-btn');
+  t("the ⋯ menu offers to edit the correction", await page.$$eval(".popmenu .pop-item", b => b.some(x => x.textContent.trim() === "Edit corrected numbers…")));
+  await page.keyboard.press("Escape");
+  await page.click('.rcard[data-id="RPT-BBBBBBBB"] .numedit');
+  await page.click(".popnums .pop-reset");
+  await page.waitForFunction(() => !document.querySelector('.rcard[data-id="RPT-BBBBBBBB"] .numedit.edited'), null, { timeout: 5000 });
+  t("Use the PDF's numbers removes the correction", await page.evaluate(() => !("override" in window.__stub.patches.at(-1).fields.meta) && document.querySelector(".dstats .bignum").textContent.replace(/[,\u202f\u00a0]/g, "").trim() === "1002 N"));
+
 
   // A card's Open lands in the viewer with that report open.
   await page.click(".rcard .primary");

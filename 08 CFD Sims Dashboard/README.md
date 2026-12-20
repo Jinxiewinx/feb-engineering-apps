@@ -22,6 +22,11 @@ alongside whatever is already open. Tick two or more cards and **Compare in
 Viewer** opens them all at once; the filter box over the cards (or `/`)
 narrows them by name, note or DP. A card's ⋯ renames it, edits its note, or
 deletes it; a delete can be undone for six seconds from the toast.
+When the numbers read off a PDF are wrong, click the downforce or drag on
+its card (or ⋯ → Correct the numbers…) and type the whole-car value; Cl,
+Cd and L/D follow, the card marks it ✎, and the tile says what the PDF
+read. It is stored as `meta.override` for everyone, survives a re-read, and
+**Use the PDF's numbers** in the same popover undoes it.
 
 In the Viewer, Pages scroll together, and keep an alignment: when one
 report has more text above its plots (a longer Report Definitions block, an
