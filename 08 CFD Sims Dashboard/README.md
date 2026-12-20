@@ -23,7 +23,8 @@ Viewer** opens them all at once; the filter box over the cards (or `/`)
 narrows them by name, note or DP. A card's ⋯ renames it, edits its note, or
 deletes it; a delete can be undone for six seconds from the toast.
 When the numbers read off a PDF are wrong, click the downforce or drag on
-its card (or ⋯ → Correct the numbers…) and type the whole-car value; Cl,
+its card, on the chip in its Pages header, or in the Summary's Results
+table (or ⋯ → Correct the numbers…) and type the whole-car value; Cl,
 Cd and L/D follow, the card marks it ✎, and the tile says what the PDF
 read. It is stored as `meta.override` for everyone, survives a re-read, and
 **Use the PDF's numbers** in the same popover undoes it.
@@ -36,8 +37,9 @@ Option/Alt + scroll over one report nudges just that one, jumping to a plot
 lines every report up at it, the shifted report's header shows by how much
 (click to clear), and **Re-sync** clears it all. Panels puts the same named
 plot from every report side by side, Overlay lays one over another (blend, swipe, or
-a difference map that reads 0.00% for identical reports), Summary diffs the
-mesh and solver numbers. **Save view** keeps what is open, with the tab, the
+a difference map that reads 0.00% for identical reports), Summary opens with
+the whole-car results, then the mesh and solver numbers: one report's on
+their own, or several diffed against the first. **Save view** keeps what is open, with the tab, the
 plot and the overlay, as a named view on the Dashboard for everyone.
 
 To add a report, drop a Fluent PDF onto the window or press Open PDFs. It

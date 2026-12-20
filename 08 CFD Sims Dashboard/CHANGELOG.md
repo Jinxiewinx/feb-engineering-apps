@@ -7,6 +7,21 @@ relearn navigation, Minor for a new capability, Patch for fixes and copy.
 
 ---
 
+## cfd-v0.8.0 — 2026-12-20
+
+Correct the numbers from the Viewer, and Summary for one report.
+
+- **Correct from the Viewer.** Each Pages column header shows the report's
+  whole-car downforce and drag; click it to correct them, as on the
+  Dashboard card. A corrected number is gold with ✎.
+- **Summary works with one report.** It no longer waits for a second
+  report. It opens with a Results table (downforce, drag, L/D, Cl, Cd,
+  half or full car, corrections included), where downforce and drag can
+  be corrected too, then the mesh, solver and run tables. With two or more
+  reports it compares them as before.
+
+---
+
 ## cfd-v0.7.0 — 2026-12-20
 
 Numbers the PDF read wrong can be corrected by hand.

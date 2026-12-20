@@ -10,7 +10,8 @@
    PDFs come out of one exporter with a fixed layout, and a field that fails to
    match shows as a dash rather than a wrong number. */
 
-import { S, el, esc } from "./core.js";
+import { S, el, esc, docNumbers } from "./core.js";
+import { fmtN } from "./util.js";
 
 // Regexes live in extract.js so upload-time extraction and this table agree.
 import { FIELDS, residuals, reportDefs } from "./extract.js";
@@ -23,17 +24,46 @@ function numeric(a, b) {
   return ((nb - na) / Math.abs(na)) * 100;
 }
 
+/* Results, whole car, first: the numbers the Dashboard shows for each
+   report, corrections included. Downforce and drag of a library report are
+   buttons that open the correction popover. */
+function results(wrap, docs) {
+  const nums = docs.map(docNumbers);
+  if (nums.every(({ h }) => h.downforce == null && h.drag == null)) return;
+  wrap.appendChild(el("h2", "", "Results, whole car"));
+  const t = el("table", "sum-results");
+  const cell = ({ rec, h }, k, fmt) => {
+    const v = h[k] == null ? "<span class='none'>—</span>" : esc(fmt(h[k]));
+    if (k !== "downforce" && k !== "drag") return `<td class="v">${v}</td>`;
+    if (!rec) return `<td class="v" title="Read from the PDF. Upload this report to the library to correct it.">${v}</td>`;
+    const ed = h.edited[k];
+    const tip = ed ? `Corrected by hand. The PDF read ${h.read[k] == null ? "nothing" : fmtN(h.read[k]) + " N"}. Click to change.` : "Wrong? Click to correct it.";
+    return `<td class="v"><button type="button" class="numedit${ed ? " edited" : ""}" title="${esc(tip)}" onclick="cfd.editNumbers('${esc(rec.id)}', this)">${v}${ed ? " ✎" : ""}</button>${ed && h.read[k] != null ? `<span class="delta">PDF ${esc(fmtN(h.read[k]))} N</span>` : ""}</td>`;
+  };
+  const row = (label, k, fmt) => `<tr><td class="k">${esc(label)}</td>${nums.map(n => cell(n, k, fmt)).join("")}</tr>`;
+  const car = ({ h }) => `<td class="v">${h.half ? "half-car sim ×2" : "full-car sim"}</td>`;
+  t.innerHTML = `<thead><tr><th>Field</th>${docs.map(d => `<th><span style="color:${d.color}">■</span> ${esc(d.name)}</th>`).join("")}</tr></thead>
+    <tbody>
+      ${row("Downforce", "downforce", v => fmtN(v) + " N")}
+      ${row("Drag", "drag", v => fmtN(v) + " N")}
+      ${row("L/D", "ld", v => fmtN(v, 2))}
+      ${row("Cl", "cl", v => fmtN(-v, 3))}
+      ${row("Cd", "cd", v => fmtN(v, 3))}
+      <tr><td class="k">Simulated</td>${nums.map(car).join("")}</tr>
+    </tbody>`;
+  wrap.appendChild(t);
+}
+
 export function renderSummary(main) {
   const docs = S.docs.filter(d => d.index);
   const wrap = el("div", "summary");
   main.appendChild(wrap);
 
-  if (docs.length < 2) {
-    wrap.appendChild(el("p", "none", "Open a second report to compare the numbers."));
-    return;
-  }
-
+  // One report is a summary of it; two or more are compared, with changed
+  // rows marked and deltas against the first.
+  const many = docs.length > 1;
   const texts = docs.map(docText);
+  results(wrap, docs);
 
   const table = (title, rows) => {
     wrap.appendChild(el("h2", "", esc(title)));
@@ -46,7 +76,7 @@ export function renderSummary(main) {
       const vals = texts.map(get);
       if (vals.every(v => v == null)) continue;
       any = true;
-      const changed = new Set(vals.map(v => String(v))).size > 1;
+      const changed = many && new Set(vals.map(v => String(v))).size > 1;
       const tr = el("tr", changed ? "changed" : "");
       tr.innerHTML = `<td class="k">${esc(label)}</td>` + vals.map((v, i) => {
         let extra = "";
@@ -82,9 +112,9 @@ export function renderSummary(main) {
     <tbody>
       <tr><td class="k">Pages</td>${docs.map(d => `<td class="v">${d.index.numPages}</td>`).join("")}</tr>
       <tr><td class="k">Named plots</td>${docs.map(d => `<td class="v">${d.index.panels.length}</td>`).join("")}</tr>
-      <tr class="${shared.length === union.length ? "" : "changed"}">
+      ${many ? `<tr class="${shared.length === union.length ? "" : "changed"}">
         <td class="k">In both</td><td class="v" colspan="${docs.length}">${shared.length} of ${union.length}
-        ${shared.length === union.length ? "(every plot lines up)" : "(" + esc(union.filter(n => !shared.includes(n)).slice(0, 8).join(", ")) + " not in all)"}</td></tr>
+        ${shared.length === union.length ? "(every plot lines up)" : "(" + esc(union.filter(n => !shared.includes(n)).slice(0, 8).join(", ")) + " not in all)"}</td></tr>` : ""}
     </tbody>`;
   wrap.appendChild(inv);
 

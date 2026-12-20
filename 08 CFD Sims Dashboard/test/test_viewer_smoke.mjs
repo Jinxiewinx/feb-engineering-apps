@@ -111,6 +111,29 @@ try {
   t("viewer canvas is dark", await page.evaluate(() => getComputedStyle(document.querySelector(".viewer")).backgroundColor) === "rgb(11, 15, 22)");
   t("URL names the page and the report", (await page.url()).includes("p=viewer") && (await page.url()).includes("open=RPT-BBBBBBBB"), await page.url());
 
+  /* ---- one report: Summary opens, numbers can be corrected from the Viewer ---- */
+  await page.waitForSelector('.vcol-h .vnums:not([hidden])', { timeout: 10000 });
+  // Opening the stub record backfills it from the DP_22 fixture: 486.6 N half car, 973 N whole.
+  t("Pages header shows the report's whole-car downforce and drag", /↓ 973 N\s*359 N/.test((await page.textContent(".vcol-h .vnums")).replace(/[,\u202f\u00a0]/g, "")), await page.textContent(".vcol-h .vnums"));
+  t("Summary is open to a single report; Overlay is not", await page.evaluate(() => !document.querySelector('#tabs button[data-tab="summary"]').disabled && document.querySelector('#tabs button[data-tab="overlay"]').disabled));
+  await page.click('#tabs button[data-tab="summary"]');
+  await page.waitForSelector(".summary table.sum-results");
+  t("single-report Summary: results first, one column, setup tables after", await page.evaluate(() => document.querySelector(".summary h2").textContent === "Results, whole car" && document.querySelectorAll(".summary table.sum-results thead th").length === 2 && document.querySelectorAll(".summary table").length > 2 && !document.querySelector(".summary tr.changed")));
+  if (process.env.SHOTS) { await page.waitForTimeout(800); await page.screenshot({ path: process.env.SHOTS + "/summary-one.png" }); }
+  await page.click(".summary table.sum-results .numedit");
+  await page.waitForSelector(".popnums input");
+  await page.fill(".popnums input[name=downforce]", "650");
+  await page.press(".popnums input[name=downforce]", "Enter");
+  await page.waitForFunction(() => document.querySelector(".summary table.sum-results .numedit.edited")?.textContent.includes("650"), null, { timeout: 5000 });
+  t("correcting from the Summary saves it and redraws the table", await page.evaluate(() => window.__stub.patches.at(-1).fields.meta.override.downforce === 650 && /PDF 973 N/.test(document.querySelector(".summary table.sum-results").textContent)));
+  await page.click('#tabs button[data-tab="pages"]');
+  await page.waitForSelector('.vcol-h .vnums.edited', { timeout: 10000 });
+  t("the Pages header chip shows the correction", (await page.textContent(".vcol-h .vnums")).includes("650 N ✎"));
+  if (process.env.SHOTS) { await page.waitForTimeout(2500); await page.screenshot({ path: process.env.SHOTS + "/pages-chip.png" }); }
+  await page.click(".vcol-h .vnums");
+  t("the chip opens the correction popover", !!(await page.waitForSelector(".popnums input", { timeout: 3000 })));
+  await page.keyboard.press("Escape");
+
   /* ---- the viewer from a URL ---- */
   await page.goto(`http://127.0.0.1:${port}/app/?open=RPT-AAAAAAAA,RPT-BBBBBBBB&tab=overlay&mode=diff`);
   await page.waitForFunction(() => window.CFD && window.CFD.S.library && window.CFD.S.library.length === 2, null, { timeout: 15000 });

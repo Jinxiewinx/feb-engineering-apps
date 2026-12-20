@@ -153,7 +153,9 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--blue)
 }
 .vcol-h .offbadge:hover { border-color: var(--blue); }
 .vcol-h .offbadge[hidden] { display: none; }
-.vcol-h .offbadge:not([hidden]) + .meta { margin-left: 0; }
+.vcol-h .offbadge:not([hidden]) ~ .meta, .vcol-h .vnums:not([hidden]) ~ .meta { margin-left: 0; }
+.vcol-h .vnums:not([hidden]) { margin-left: auto; }
+.vcol-h .offbadge:not([hidden]) ~ .vnums { margin-left: 0; }
 .scroller { flex: 1; overflow: auto; padding: 14px 0 40px; scroll-behavior: auto; }
 /* Positioned here rather than inline on every box. The strip is also what a
    pinch scales with a transform before the zoom is committed (pages.js). */
@@ -247,6 +249,16 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--blue)
 .summary tr.changed td.v { color: var(--gold); font-weight: 600; }
 .summary .delta { font-size: 11.5px; color: var(--faint); margin-left: 7px; }
 .summary .none { color: var(--muted); }
+.summary .numedit { background: none; border: none; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
+.summary .numedit:hover, .summary .numedit:focus-visible { background: var(--accent-soft); outline: none; }
+.summary .numedit.edited { color: var(--gold); font-weight: 600; }
+/* Downforce and drag in a Pages column header; click to correct. */
+.vcol-h .vnums { display: inline-flex; gap: 10px; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px;
+  font: inherit; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; flex: none; }
+.vcol-h .vnums:hover:not(:disabled), .vcol-h .vnums:focus-visible { border-color: var(--accent); color: var(--ink); outline: none; }
+.vcol-h .vnums:disabled { cursor: default; }
+.vcol-h .vnums.edited { color: var(--gold); border-color: rgba(253,181,21,.4); }
+.vcol-h .vnums[hidden] { display: none; }
 
 /* ---------- misc ---------- */
 .empty { height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; }

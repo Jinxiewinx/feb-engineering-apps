@@ -173,6 +173,7 @@ export function renderPages(main) {
       <span class="swatch" style="background:${doc.color}"></span>
       <span class="nm">${esc(doc.name)}</span>
       <button class="offbadge" hidden></button>
+      <button class="vnums" type="button" data-doc="${esc(doc.id)}" hidden></button>
       <span class="meta">${doc.index.numPages} pages</span>
     </div>`;
 

@@ -27,15 +27,15 @@ import { renderPanelView } from "./panels.js";
 import { renderOverlay } from "./compare.js";
 import { renderSummary } from "./summary.js";
 import { renderSearch, focusSearch } from "./search.js";
-import { resultsFrom, dpFrom, metaFrom, isHalfCar, headlineOf, overrideOf } from "./extract.js";
+import { resultsFrom, dpFrom, metaFrom, isHalfCar, headline, headlineOf, overrideOf } from "./extract.js";
 import * as lib from "./library.js";
 import * as shell from "./shell.js";
 import { paintDashboard } from "./dashboard.js";
-import { $, el, esc, toast, fmtMB, shortDate } from "./util.js";
+import { $, el, esc, toast, fmtMB, shortDate, fmtN } from "./util.js";
 export { $, el, esc, toast };
 
 /* Bumped by hand at release time; tags are cfd-vX.Y.Z (see README). */
-export const APP_VERSION = "0.7.0";
+export const APP_VERSION = "0.8.0";
 
 /* ---------- boot splash ----------
    index.html paints it before this module (and pdf.js behind it) has even
@@ -513,6 +513,39 @@ export async function editNumbers(id, anchor) {
   } catch (e) { toast("Could not save: " + (e?.message || e), "err"); }
 }
 
+/* A report's whole-car numbers in the Viewer: from its library record when
+   it has one (so corrections and the half/full flag apply), else read off
+   the open PDF as a half-car run. `rec` is null for a file not in the
+   library, which cannot be corrected. */
+export function docNumbers(d) {
+  const rec = d.reportId ? recById(d.reportId) : null;
+  if (rec) return { rec, h: headlineOf(rec) };
+  if (d.index && !d._results) d._results = resultsFrom(docText(d));   // once per document, not per chrome paint
+  const h = headline(d.index ? d._results : null);
+  return { rec: null, h: { ...h, read: { downforce: h.downforce, drag: h.drag }, edited: {} } };
+}
+
+/* The chip in each Pages column header: downforce and drag, click to
+   correct. Filled in place, so a correction does not redraw the pages. */
+function paintViewerNums() {
+  for (const b of document.querySelectorAll(".vcol-h .vnums")) {
+    const d = S.docs.find(x => x.id === b.dataset.doc);
+    if (!d || !d.index) { b.hidden = true; continue; }
+    const { rec, h } = docNumbers(d);
+    const f = k => h[k] == null ? "—" : fmtN(h[k]) + " N" + (h.edited[k] ? " ✎" : "");
+    const html = `<span title="Downforce, whole car">↓ ${f("downforce")}</span><span title="Drag, whole car">${f("drag")}</span>`;
+    if (b._html !== html) { b._html = html; b.innerHTML = html; }
+    b.hidden = h.downforce == null && h.drag == null && !rec;
+    b.disabled = !rec;
+    b.classList.toggle("edited", !!(h.edited.downforce || h.edited.drag));
+    b.title = rec ? (h.edited.downforce || h.edited.drag
+      ? `Whole car, corrected by hand (PDF read ${h.read.downforce == null ? "—" : fmtN(h.read.downforce) + " N"} / ${h.read.drag == null ? "—" : fmtN(h.read.drag) + " N"}). Click to change.`
+      : "Whole car, as read from the PDF. Wrong? Click to correct it.")
+      : "Whole car, as read from the PDF. Upload this report to the library to correct it.";
+    b.onclick = rec ? () => editNumbers(rec.id, b) : null;
+  }
+}
+
 /* Delete hides the report at once and offers Undo for a few seconds; the
    library only loses it when that runs out (or the page is closed). */
 const pendingDeletes = new Map();   // id -> timer
@@ -844,12 +877,19 @@ export function renderChrome() {
   // Search depends on the open reports, the query and the selected plot only.
   const sk = S.docs.filter(d => d.index).map(d => d.id).join() + "|" + S.query + "|" + S.panelId;
   if (sk !== lastSearchKey) { lastSearchKey = sk; renderSearch(); }
+  // A correction (here or by someone else) reaches the open reports: the
+  // Pages header chips in place, the Summary by redrawing it.
+  paintViewerNums();
+  const nk = S.docs.map(d => d.index ? stable(docNumbers(d).h) : "").join("|");
+  if (nk !== lastNumsKey) { const was = lastNumsKey; lastNumsKey = nk; if (was != null && S.tab === "summary") render(); }
 }
-let lastSearchKey = null;
+let lastSearchKey = null, lastNumsKey = null;
 
 function tabAllowed(id) {
   if (isMobile()) return id === "pages" || id === "panels";
-  return !((id === "overlay" || id === "summary") && S.docs.filter(d => d.index).length < 2);
+  // Summary reads fine for one report (its numbers, mesh, solver); only the
+  // Overlay needs two.
+  return !(id === "overlay" && S.docs.filter(d => d.index).length < 2);
 }
 export function setViewTab(id) {
   if (!tabAllowed(id) || S.tab === id) return;
@@ -1036,6 +1076,7 @@ export function render() {
   else if (S.tab === "panels") renderPanelView(main);
   else if (S.tab === "overlay") renderOverlay(main);
   else if (S.tab === "summary") renderSummary(main);
+  paintViewerNums();
   syncUrl();
 }
 
